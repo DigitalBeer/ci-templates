@@ -1,0 +1,97 @@
+name: node-ci
+
+# Reusable quality gate for Node/Next.js projects.
+# Runs install → lint → typecheck → tests → build, and (optionally) a no-push
+# Docker build so a broken Dockerfile blocks an unattended auto-merge.
+#
+# Call it from a project with:
+#   jobs:
+#     quality:
+#       uses: DigitalBeer/ci-templates/.github/workflows/node-ci.yml@main
+#       with:
+#         dockerfile: Dockerfile.slim
+#       secrets: inherit
+
+on:
+  workflow_call:
+    inputs:
+      node-version:
+        type: string
+        default: '24'
+      package-manager:
+        description: 'yarn | npm | pnpm'
+        type: string
+        default: 'yarn'
+      run-lint:
+        type: boolean
+        default: true
+      run-typecheck:
+        type: boolean
+        default: true
+      run-tests:
+        type: boolean
+        default: true
+      build-command:
+        description: 'Script run for the production build'
+        type: string
+        default: 'build'
+      docker-build-check:
+        description: 'Build the Docker image (no push) as part of the gate'
+        type: boolean
+        default: true
+      dockerfile:
+        type: string
+        default: 'Dockerfile'
+
+jobs:
+  node-ci:
+    name: ci
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Enable corepack
+        run: corepack enable
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node-version }}
+          cache: ${{ inputs.package-manager }}
+
+      - name: Install dependencies
+        run: |
+          case "${{ inputs.package-manager }}" in
+            yarn) yarn install --frozen-lockfile --network-timeout 600000 ;;
+            pnpm) corepack prepare pnpm@latest --activate && pnpm install --frozen-lockfile ;;
+            npm)  npm ci ;;
+            *) echo "Unknown package manager: ${{ inputs.package-manager }}" && exit 1 ;;
+          esac
+
+      - name: Lint
+        if: ${{ inputs.run-lint }}
+        run: ${{ inputs.package-manager }} run lint
+
+      - name: Typecheck
+        if: ${{ inputs.run-typecheck }}
+        run: ${{ inputs.package-manager }} run typecheck
+
+      - name: Test
+        if: ${{ inputs.run-tests }}
+        run: ${{ inputs.package-manager }} run ${{ inputs.package-manager == 'npm' && 'test --' || 'test' }}
+
+      - name: Build
+        run: ${{ inputs.package-manager }} run ${{ inputs.build-command }}
+
+      - name: Set up Docker Buildx
+        if: ${{ inputs.docker-build-check }}
+        uses: docker/setup-buildx-action@v3
+
+      - name: Docker build (no push)
+        if: ${{ inputs.docker-build-check }}
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ inputs.dockerfile }}
+          push: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
