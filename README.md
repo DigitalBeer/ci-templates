@@ -35,7 +35,7 @@ permissions:
 jobs:
   quality:
     name: Quality gate
-    uses: DigitalBeer/ci-templates/.github/workflows/node-ci.yml@main
+    uses: DigitalBeer/ci-templates/.github/workflows/node-ci.yml@master
     with:
       node-version: '24'
       dockerfile: Dockerfile        # or Dockerfile.slim
@@ -44,7 +44,7 @@ jobs:
     name: Publish image
     needs: quality
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
-    uses: DigitalBeer/ci-templates/.github/workflows/docker-publish.yml@main
+    uses: DigitalBeer/ci-templates/.github/workflows/docker-publish.yml@master
     with:
       image-name: my-app            # → ghcr.io/<owner>/my-app
       dockerfile: Dockerfile
