@@ -94,4 +94,11 @@ jobs:
           file: ${{ inputs.dockerfile }}
           push: false
           cache-from: type=gha
-          cache-to: type=gha,mode=max
+          # mode=min, NOT mode=max: max exports every layer of every build
+          # stage (deps, builder, runner) into the Actions cache, and each run
+          # restores all of it onto a hosted runner with ~14GB free disk. On a
+          # Next.js image that snowballed until runs died mid-build with
+          # "No space left on device" (Vane-Spaces CI #20/#21, 2026-07-16).
+          # min caches only the final image's layers — smaller cache, same
+          # rebuild speedup where it matters.
+          cache-to: type=gha,mode=min

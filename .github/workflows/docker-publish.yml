@@ -79,4 +79,6 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           build-args: ${{ inputs.build-args }}
           cache-from: type=gha
-          cache-to: type=gha,mode=max
+          # mode=min for the same reason as node-ci.yml: mode=max snowballed
+          # the GHA cache until hosted runners ran out of disk mid-build.
+          cache-to: type=gha,mode=min
